@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ledger — Expense Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#1F2A24;
+    --paper:#F2F0E6;
+    --paper-raised:#FBFAF4;
+    --line:#D8D4C4;
+    --income:#2F6B4F;
+    --income-soft:#E4EEE7;
+    --expense:#A6432B;
+    --expense-soft:#F4E6E1;
+    --gold:#C9A227;
+    --muted:#6E6A5C;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    -webkit-font-smoothing:antialiased;
+    padding:32px 16px 80px;
+  }
+  .book{
+    max-width:880px;
+    margin:0 auto;
+    background:var(--paper-raised);
+    border-radius:4px;
+    box-shadow:0 1px 0 var(--line), 0 20px 50px -30px rgba(31,42,36,0.35);
+    position:relative;
+    overflow:hidden;
+  }
+  .book::before{
+    content:"";
+    position:absolute;
+    left:0; top:0; bottom:0;
+    width:14px;
+    background:repeating-linear-gradient(
+      to bottom, var(--ink) 0 2px, transparent 2px 14px
+    );
+    opacity:0.12;
+  }
+  header{
+    padding:40px 44px 28px 56px;
+    border-bottom:1px solid var(--line);
+  }
+  .eyebrow{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    letter-spacing:0.18em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  h1{
+    font-family:'Bricolage Grotesque',sans-serif;
+    font-weight:800;
+    font-size:36px;
+    margin:6px 0 4px;
+    letter-spacing:-0.01em;
+  }
+  .sub{color:var(--muted); font-size:14px; margin:0;}
+
+  .summary{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:1px;
+    background:var(--line);
+    margin:0 0 0 0;
+  }
+  .card{
+    background:var(--paper-raised);
+    padding:22px 20px;
+  }
+  .card .label{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--muted);
+    display:block;
+    margin-bottom:8px;
+  }
+  .card .amount{
+    font-family:'IBM Plex Mono',monospace;
+    font-weight:600;
+    font-size:24px;
+  }
+  .card.balance .amount{color:var(--ink);}
+  .card.income .amount{color:var(--income);}
+  .card.expense .amount{color:var(--expense);}
+
+  form{
+    padding:28px 44px 8px 56px;
+    border-bottom:1px solid var(--line);
+    display:grid;
+    grid-template-columns:1.6fr 1fr 1fr 1fr auto;
+    gap:12px;
+    align-items:end;
+  }
+  .field{display:flex; flex-direction:column; gap:6px;}
+  .field label{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  input, select{
+    font-family:'Inter',sans-serif;
+    font-size:14px;
+    padding:10px 10px;
+    border:1px solid var(--line);
+    border-radius:3px;
+    background:var(--paper);
+    color:var(--ink);
+  }
+  input:focus, select:focus, button:focus{
+    outline:2px solid var(--gold);
+    outline-offset:1px;
+  }
+  .type-toggle{display:flex; border:1px solid var(--line); border-radius:3px; overflow:hidden;}
+  .type-toggle button{
+    flex:1;
+    border:none;
+    background:var(--paper);
+    padding:10px 8px;
+    font-size:13px;
+    font-family:'Inter',sans-serif;
+    cursor:pointer;
+    color:var(--muted);
+  }
+  .type-toggle button.active[data-type="income"]{background:var(--income-soft); color:var(--income); font-weight:600;}
+  .type-toggle button.active[data-type="expense"]{background:var(--expense-soft); color:var(--expense); font-weight:600;}
+
+  .add-btn{
+    background:var(--ink);
+    color:var(--paper-raised);
+    border:none;
+    padding:11px 20px;
+    border-radius:3px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    letter-spacing:0.06em;
+    cursor:pointer;
+    height:41px;
+  }
+  .add-btn:hover{background:#324237;}
+
+  .filters{
+    padding:16px 44px 0 56px;
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+  }
+  .chip{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    padding:6px 12px;
+    border:1px solid var(--line);
+    border-radius:20px;
+    background:transparent;
+    cursor:pointer;
+    color:var(--muted);
+  }
+  .chip.active{background:var(--ink); color:var(--paper-raised); border-color:var(--ink);}
+
+  .ledger{padding:20px 44px 8px 56px;}
+  .ledger-head, .row{
+    display:grid;
+    grid-template-columns:90px 1.7fr 1fr 1fr 1fr auto;
+    gap:12px;
+    align-items:center;
+  }
+  .ledger-head{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:var(--muted);
+    padding-bottom:10px;
+    border-bottom:1px solid var(--line);
+  }
+  .row{
+    padding:14px 0;
+    border-bottom:1px dashed var(--line);
+    font-size:14px;
+  }
+  .row .no{font-family:'IBM Plex Mono',monospace; color:var(--muted); font-size:12px;}
+  .row .desc{font-weight:500;}
+  .row .cat{
+    font-size:11px;
+    color:var(--muted);
+    background:var(--paper);
+    border:1px solid var(--line);
+    padding:3px 8px;
+    border-radius:20px;
+    width:fit-content;
+  }
+  .row .amt{font-family:'IBM Plex Mono',monospace; font-weight:600;}
+  .row .amt.income{color:var(--income);}
+  .row .amt.expense{color:var(--expense);}
+  .row .running{font-family:'IBM Plex Mono',monospace; color:var(--muted); font-size:13px;}
+  .row .del{
+    background:none;
+    border:none;
+    color:var(--muted);
+    cursor:pointer;
+    font-size:16px;
+    line-height:1;
+    padding:4px 8px;
+  }
+  .row .del:hover{color:var(--expense);}
+
+  .empty{
+    padding:50px 20px;
+    text-align:center;
+    color:var(--muted);
+    font-size:14px;
+  }
+  .empty strong{display:block; font-family:'Bricolage Grotesque',sans-serif; font-size:18px; color:var(--ink); margin-bottom:6px; font-weight:600;}
+
+  .breakdown{
+    padding:24px 44px 40px 56px;
+    border-top:1px solid var(--line);
+  }
+  .breakdown h2{
+    font-family:'Bricolage Grotesque',sans-serif;
+    font-size:16px;
+    margin:0 0 16px;
+  }
+  .bar-row{display:grid; grid-template-columns:120px 1fr 70px; gap:12px; align-items:center; margin-bottom:10px;}
+  .bar-row .name{font-size:12px; color:var(--muted); font-family:'IBM Plex Mono',monospace;}
+  .bar-track{background:var(--paper); border:1px solid var(--line); border-radius:20px; height:8px; overflow:hidden;}
+  .bar-fill{height:100%; background:var(--expense); border-radius:20px;}
+  .bar-row .val{font-family:'IBM Plex Mono',monospace; font-size:12px; text-align:right;}
+
+  footer{
+    text-align:center;
+    color:var(--muted);
+    font-size:11px;
+    font-family:'IBM Plex Mono',monospace;
+    padding:20px 0 0;
+  }
+
+  @media (max-width:640px){
+    header, form, .filters, .ledger, .breakdown{padding-left:28px; padding-right:24px;}
+    form{grid-template-columns:1fr 1fr;}
+    .ledger-head{display:none;}
+    .row{grid-template-columns:1fr; gap:4px; padding:16px 0; position:relative;}
+    .row .no{position:absolute; top:16px; right:0; color:var(--muted);}
+    .row .running{display:none;}
+    .row .del{position:absolute; bottom:12px; right:0;}
+    .summary{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+
+<div class="book">
+  <header>
+    <span class="eyebrow">Personal Ledger · No. 001</span>
+    <h1>Expense Tracker</h1>
+    <p class="sub">Every entry, running balance, no surprises.</p>
+  </header>
+
+  <div class="summary">
+    <div class="card balance">
+      <span class="label">Balance</span>
+      <span class="amount" id="balanceAmt">₹0</span>
+    </div>
+    <div class="card income">
+      <span class="label">Income</span>
+      <span class="amount" id="incomeAmt">₹0</span>
+    </div>
+    <div class="card expense">
+      <span class="label">Expenses</span>
+      <span class="amount" id="expenseAmt">₹0</span>
+    </div>
+  </div>
+
+  <form id="entryForm">
+    <div class="field" style="grid-column: span 1;">
+      <label>Description</label>
+      <input type="text" id="desc" placeholder="e.g. Freelance payment" required>
+    </div>
+    <div class="field">
+      <label>Amount</label>
+      <input type="number" id="amount" placeholder="0" min="0.01" step="0.01" required>
+    </div>
+    <div class="field">
+      <label>Category</label>
+      <select id="category">
+        <option>Food</option>
+        <option>Transport</option>
+        <option>Bills</option>
+        <option>Shopping</option>
+        <option>Salary</option>
+        <option>Freelance</option>
+        <option>Other</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Type</label>
+      <div class="type-toggle">
+        <button type="button" data-type="income" class="active">Income</button>
+        <button type="button" data-type="expense">Expense</button>
+      </div>
+    </div>
+    <button type="submit" class="add-btn">+ ADD ENTRY</button>
+  </form>
+
+  <div class="filters" id="filters">
+    <button class="chip active" data-filter="all">All</button>
+    <button class="chip" data-filter="income">Income</button>
+    <button class="chip" data-filter="expense">Expense</button>
+  </div>
+
+  <div class="ledger">
+    <div class="ledger-head">
+      <span>No.</span>
+      <span>Description</span>
+      <span>Category</span>
+      <span>Date</span>
+      <span>Amount</span>
+      <span></span>
+    </div>
+    <div id="rows"></div>
+    <div class="empty" id="emptyState" style="display:none;">
+      <strong>Ledger is empty</strong>
+      Add your first entry above to start tracking.
+    </div>
+  </div>
+
+  <div class="breakdown">
+    <h2>Spend by category</h2>
+    <div id="breakdownRows"></div>
+  </div>
+
+  <footer>
+    MADE WITH HTML · CSS · JS — DATA SAVED IN THIS BROWSER
+    <br>
+    <button id="resetBtn" style="margin-top:8px; background:none; border:1px solid var(--line); color:var(--muted); font-family:'IBM Plex Mono',monospace; font-size:10px; padding:6px 12px; border-radius:20px; cursor:pointer;">RESET TO SAMPLE DATA</button>
+  </footer>
+</div>
+
+<script>
+  // Persisted store — data survives refresh via localStorage
+  const STORAGE_KEY = "ledger-entries";
+  const seedData = [
+    { id: 1, desc: "Monthly Salary", amount: 45000, category: "Salary", type: "income", date: "2026-07-01" },
+    { id: 2, desc: "Groceries", amount: 2400, category: "Food", type: "expense", date: "2026-07-03" },
+    { id: 3, desc: "Metro Card Recharge", amount: 500, category: "Transport", type: "expense", date: "2026-07-05" },
+    { id: 4, desc: "Logo Design Gig", amount: 6000, category: "Freelance", type: "income", date: "2026-07-10" },
+    { id: 5, desc: "Electricity Bill", amount: 1800, category: "Bills", type: "expense", date: "2026-07-12" },
+  ];
+
+  function loadEntries(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(raw) return JSON.parse(raw);
+    }catch(err){
+      console.error("Could not read saved entries:", err);
+    }
+    return seedData;
+  }
+
+  function saveEntries(){
+    try{
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    }catch(err){
+      console.error("Could not save entries:", err);
+    }
+  }
+
+  let entries = loadEntries();
+  let nextId = entries.length ? Math.max(...entries.map(e=>e.id)) + 1 : 1;
+  let currentType = "income";
+  let currentFilter = "all";
+
+  const rowsEl = document.getElementById("rows");
+  const emptyEl = document.getElementById("emptyState");
+  const breakdownEl = document.getElementById("breakdownRows");
+
+  document.querySelectorAll(".type-toggle button").forEach(btn=>{
+    btn.addEventListener("click", ()=>{
+      document.querySelectorAll(".type-toggle button").forEach(b=>b.classList.remove("active"));
+      btn.classList.add("active");
+      currentType = btn.dataset.type;
+    });
+  });
+
+  document.querySelectorAll(".chip").forEach(chip=>{
+    chip.addEventListener("click", ()=>{
+      document.querySelectorAll(".chip").forEach(c=>c.classList.remove("active"));
+      chip.classList.add("active");
+      currentFilter = chip.dataset.filter;
+      render();
+    });
+  });
+
+  document.getElementById("entryForm").addEventListener("submit", (e)=>{
+    e.preventDefault();
+    const desc = document.getElementById("desc").value.trim();
+    const amount = parseFloat(document.getElementById("amount").value);
+    const category = document.getElementById("category").value;
+    if(!desc || !amount || amount <= 0) return;
+
+    entries.push({
+      id: nextId++,
+      desc, amount, category,
+      type: currentType,
+      date: new Date().toISOString().slice(0,10)
+    });
+
+    e.target.reset();
+    saveEntries();
+    render();
+  });
+
+  function deleteEntry(id){
+    entries = entries.filter(en => en.id !== id);
+    saveEntries();
+    render();
+  }
+
+  function resetToSeed(){
+    if(!confirm("This will erase all your entries and restore the sample data. Continue?")) return;
+    entries = JSON.parse(JSON.stringify(seedData));
+    nextId = entries.length ? Math.max(...entries.map(e=>e.id)) + 1 : 1;
+    saveEntries();
+    render();
+  }
+
+  function formatMoney(n){
+    return "₹" + n.toLocaleString("en-IN", {maximumFractionDigits: 2});
+  }
+
+  function render(){
+    // summary (always over ALL entries, not filtered)
+    const income = entries.filter(e=>e.type==="income").reduce((s,e)=>s+e.amount,0);
+    const expense = entries.filter(e=>e.type==="expense").reduce((s,e)=>s+e.amount,0);
+    document.getElementById("incomeAmt").textContent = formatMoney(income);
+    document.getElementById("expenseAmt").textContent = formatMoney(expense);
+    document.getElementById("balanceAmt").textContent = formatMoney(income - expense);
+
+    // ledger rows with running balance (chronological order)
+    const sorted = [...entries].sort((a,b)=> a.id - b.id);
+    let running = 0;
+    const runningById = {};
+    sorted.forEach(en=>{
+      running += en.type === "income" ? en.amount : -en.amount;
+      runningById[en.id] = running;
+    });
+
+    let visible = currentFilter === "all" ? sorted : sorted.filter(e=>e.type===currentFilter);
+    visible = [...visible].reverse(); // newest first for display
+
+    rowsEl.innerHTML = "";
+    emptyEl.style.display = visible.length ? "none" : "block";
+
+    visible.forEach((en, idx)=>{
+      const row = document.createElement("div");
+      row.className = "row";
+      row.innerHTML = `
+        <span class="no">#${String(en.id).padStart(3,"0")}</span>
+        <span class="desc">${escapeHtml(en.desc)}</span>
+        <span class="cat">${en.category}</span>
+        <span class="running">${en.date}</span>
+        <span class="amt ${en.type}">${en.type === "income" ? "+" : "−"}${formatMoney(en.amount)}</span>
+        <button class="del" title="Delete entry" data-id="${en.id}">✕</button>
+      `;
+      rowsEl.appendChild(row);
+    });
+
+    rowsEl.querySelectorAll(".del").forEach(btn=>{
+      btn.addEventListener("click", ()=> deleteEntry(parseInt(btn.dataset.id)));
+    });
+
+    // category breakdown (expenses only)
+    const byCategory = {};
+    entries.filter(e=>e.type==="expense").forEach(e=>{
+      byCategory[e.category] = (byCategory[e.category]||0) + e.amount;
+    });
+    const maxVal = Math.max(1, ...Object.values(byCategory));
+    const cats = Object.entries(byCategory).sort((a,b)=>b[1]-a[1]);
+
+    breakdownEl.innerHTML = "";
+    if(cats.length === 0){
+      breakdownEl.innerHTML = `<div style="color:var(--muted); font-size:13px;">No expenses logged yet.</div>`;
+    } else {
+      cats.forEach(([cat, val])=>{
+        const bar = document.createElement("div");
+        bar.className = "bar-row";
+        bar.innerHTML = `
+          <span class="name">${cat}</span>
+          <span class="bar-track"><span class="bar-fill" style="width:${(val/maxVal*100).toFixed(0)}%"></span></span>
+          <span class="val">${formatMoney(val)}</span>
+        `;
+        breakdownEl.appendChild(bar);
+      });
+    }
+  }
+
+  function escapeHtml(str){
+    const div = document.createElement("div");
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  document.getElementById("resetBtn").addEventListener("click", resetToSeed);
+
+  render();
+</script>
+
+</body>
+</html>
